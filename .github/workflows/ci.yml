@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install lint tools
+        run: python -m pip install --upgrade pip ruff
+      - name: Ruff
+        run: ruff check glue/openclaw-proxy/app
+
+  smoke:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Create .env
+        run: |
+          cat <<'EOF' > .env
+          OPENCLAW_GATEWAY_URL=${{ secrets.OPENCLAW_GATEWAY_URL }}
+          OPENCLAW_GATEWAY_TOKEN=${{ secrets.OPENCLAW_GATEWAY_TOKEN }}
+          OPENCLAW_AGENT_ID=main
+          OPENCLAW_OPENAI_MODEL=openclaw:main
+          PROXY_LISTEN_HOST=0.0.0.0
+          PROXY_LISTEN_PORT=8080
+          PROXY_API_KEY=${{ secrets.PROXY_API_KEY }}
+          PROXY_REQUEST_TIMEOUT_SECONDS=120
+          WEBUI_SECRET_KEY=${{ secrets.WEBUI_SECRET_KEY }}
+          OPENAI_API_BASE_URL=http://openclaw-proxy:8080/v1
+          OPENAI_API_KEY=${{ secrets.PROXY_API_KEY }}
+          OLLAMA_BASE_URL=http://ollama:11434
+          EOF
+      - name: Start stack
+        run: docker compose up -d --build
+      - name: Smoke test
+        env:
+          OPENAI_API_BASE_URL: http://localhost:8080/v1
+          OPENAI_API_KEY: ${{ secrets.PROXY_API_KEY }}
+          OPENCLAW_OPENAI_MODEL: openclaw:main
+        run: ./scripts/smoke-test.sh
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

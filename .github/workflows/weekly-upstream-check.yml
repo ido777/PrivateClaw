@@ -1,0 +1,36 @@
+name: weekly-upstream-check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Check upstreams
+        id: check
+        run: ./scripts/check-upstream.sh
+        continue-on-error: true
+      - name: Upgrade submodules
+        if: steps.check.outcome == 'failure'
+        run: |
+          ./scripts/upgrade-openclaw.sh
+          ./scripts/upgrade-openwebui.sh
+      - name: Create PR
+        if: steps.check.outcome == 'failure'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          commit-message: "chore: bump upstream submodules"
+          title: "chore: bump upstream submodules"
+          body: |
+            ## Summary
+            - Bump OpenClaw and Open WebUI submodule pins to latest `main`.
+
+            ## Test plan
+            - [ ] Run `./scripts/smoke-test.sh`
+          branch: chore/bump-upstreams

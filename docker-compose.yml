@@ -1,0 +1,53 @@
+version: "3.9"
+
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    environment:
+      - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY}
+      - OPENAI_API_BASE_URL=${OPENAI_API_BASE_URL}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL}
+    volumes:
+      - open-webui-data:/app/backend/data
+    depends_on:
+      - openclaw-proxy
+      - ollama
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  openclaw-proxy:
+    build:
+      context: ./glue/openclaw-proxy
+    container_name: openclaw-proxy
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - PROXY_LISTEN_HOST=${PROXY_LISTEN_HOST}
+      - PROXY_LISTEN_PORT=${PROXY_LISTEN_PORT}
+      - PROXY_API_KEY=${PROXY_API_KEY}
+      - PROXY_REQUEST_TIMEOUT_SECONDS=${PROXY_REQUEST_TIMEOUT_SECONDS}
+      - OPENCLAW_GATEWAY_URL=${OPENCLAW_GATEWAY_URL}
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN}
+      - OPENCLAW_OPENAI_MODEL=${OPENCLAW_OPENAI_MODEL}
+      - OPENCLAW_AGENT_ID=${OPENCLAW_AGENT_ID}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  open-webui-data:
+  ollama-data:
